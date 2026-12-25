@@ -1,0 +1,97 @@
+# email-notification-provider -- ILM operator Connector CR.
+#
+# From this object the ILM operator renders a Deployment, a Service, a
+# ServiceAccount and a NetworkPolicy. The README next to this file lists the
+# prerequisites, explains every <PLACEHOLDER> and shows how to register the
+# connector: the operator registers v2 connectors only, and this one serves v1.
+apiVersion: otilm.com/v1alpha1
+kind: Connector
+metadata:
+  name: email-notification-provider
+  namespace: <NAMESPACE>              # e.g. ilm
+  labels:
+    app.kubernetes.io/part-of: ilm-platform
+spec:
+  replicas: 1
+
+  image:
+    # Public repository: no pull secret needed.
+    repository: hub.omnitrustregistry.com/ilm/email-notification-provider
+    tag: "<IMAGE_TAG>"                 # a released version
+    pullPolicy: IfNotPresent
+
+  service:
+    port: 8080                         # must equal PORT below
+    type: ClusterIP
+
+  # As in the Helm chart: the image runs as non-root uid/gid 10001 on a
+  # read-only root filesystem.
+  securityContext:
+    runAsNonRoot: true
+    readOnlyRootFilesystem: true
+
+  resources: {}
+    # Suggested requests; limits are a conscious choice for the user.
+    # requests:
+    #   cpu: 100m
+    #   memory: 450M
+
+  # Scratch space for the read-only root filesystem, as in the Helm chart.
+  volumes:
+    - name: tmp
+      mountPath: /tmp
+      emptyDir:
+        medium: Memory
+        sizeLimit: 1Mi
+
+  # The defaults below are the Helm chart's.
+  env:
+    - name: JDBC_URL
+      value: "<JDBC_URL>"              # e.g. jdbc:postgresql://postgres.ilm.svc:5432/emailnp?characterEncoding=UTF-8
+    - name: SMTP_HOST
+      value: "<SMTP_HOST>"             # e.g. smtp.example.com
+    - name: SMTP_PORT
+      value: "587"
+    - name: SMTP_AUTH
+      value: "true"
+    - name: SMTP_TLS
+      value: "true"
+    - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED
+      value: "true"                    # refuse a server without STARTTLS
+    - name: DB_SCHEMA
+      value: "emailnp"                 # created and migrated by the connector
+    - name: PORT
+      value: "8080"                    # must equal spec.service.port above
+    - name: LOGGING_LEVEL_COM_OTILM
+      value: "INFO"
+    - name: JAVA_OPTS
+      value: ""
+
+  # Create this Secret before the first start. For an SMTP server without
+  # authentication, leave the values of smtpUsername and smtpPassword empty
+  # and set SMTP_AUTH above to "false".
+  secretRefs:
+    - name: email-notification-provider-credentials
+      type: env
+      keys:
+        - secretKey: dbUsername
+          envVar: JDBC_USERNAME
+        - secretKey: dbPassword
+          envVar: JDBC_PASSWORD
+        - secretKey: smtpUsername
+          envVar: SMTP_USERNAME
+        - secretKey: smtpPassword
+          envVar: SMTP_PASSWORD
+
+  probes:
+    liveness:
+      path: /health/liveness
+    readiness:
+      path: /health/readiness
+    startup:
+      path: /health/liveness
+      failureThreshold: 45
+
+  # Reports the database and the SMTP server.
+  healthCheck:
+    path: /v1/health
