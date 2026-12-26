@@ -84,7 +84,22 @@ The subject is plain text, and its values are not escaped.
 
 ### Templates with `?html`
 
-The connector refuses a content template that contains `?html`, because it escapes the values itself. Remove `?html` from the template. The log of the connector names the stored templates that need this change when it starts.
+The connector refuses a content template that contains `?html`, because it escapes the values itself. The log of the connector names the stored templates that need this change when it starts. How to change the template depends on what it does with the value:
+
+- **It only prints the value**, as in `${value?html}`: remove `?html`.
+- **It works with the escaped text**, for example compares, measures or changes it: replace `?html` with `?esc?markup_string`. If the template prints the result, also add `?no_esc` at the end, so that the text is not escaped twice.
+
+For example, this template shows the line breaks of a comment. Before:
+
+```text
+${comment?html?replace("\n", "<br>")}
+```
+
+After:
+
+```text
+${comment?esc?markup_string?replace("\n", "<br>")?no_esc}
+```
 
 ## When a template is checked
 
