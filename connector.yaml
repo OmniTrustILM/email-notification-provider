@@ -1,0 +1,193 @@
+apiVersion: catalog.otilm.com/v1
+kind: Connector
+metadata:
+  id: email-notification-provider
+  name: Email Notification Provider
+  description: Delivers the notifications of the platform as e-mails through an SMTP server, with a sender, subject and HTML template for each notification instance.
+  vendor: OmniTrust
+  license: Apache-2.0
+  owner: { team: OmniTrustILM/connectors }
+  support: official
+  keywords: [notification, email, e-mail, smtp, template, alerting]
+  lifecycle: active
+  repository: https://github.com/OmniTrustILM/email-notification-provider
+spec:
+  capabilities:
+    v1:
+      functionGroups:
+        - code: notificationProvider
+          kinds:
+            - EMAIL
+  compatibility:
+    platform: "^2.21.0"
+    operator: "^1.1.0"
+    architectures: [amd64, arm64]
+  registration:
+    defaultName: Email-Notification-Provider
+    authTypes: [none]
+  requirements:
+    database: true
+    egress: SMTP to the configured mail server, usually on port 587.
+  operations:
+    multipleReplicas: true
+    rollout: rolling
+    upgrade: unattended
+  sizing:
+    basis: estimated
+    replicas: { minimum: 1, highAvailability: 2 }
+    containers:
+      - name: connector
+        requests: { cpu: 100m, memory: 450M }
+    database: { initial: 16Mi }
+    scalesWith: Number of notifications sent at the same time
+    notes: "The database holds only the notification instances, not the e-mails."
+  docs: { path: docs/site }
+  deployment:
+    kubernetes:
+      image: hub.omnitrustregistry.com/ilm/email-notification-provider
+      chart:
+        name: email-notification-provider
+        path: deploy/charts/email-notification-provider
+      operator:
+        manifest: deploy/operator/email-notification-provider.connector.yaml
+      port: 8080
+      parameters:
+        - name: JDBC_URL
+          title: Database JDBC URL
+          description: JDBC URL of the PostgreSQL database, for example jdbc:postgresql://postgres:5432/emailnp?characterEncoding=UTF-8. The chart builds it from its database values.
+          type: string
+          required: true
+          secret: false
+          advanced: false
+          bind: { env: JDBC_URL }
+        - name: JDBC_USERNAME
+          title: Database user
+          description: Database user. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: email-notification-provider-credentials, key: dbUsername } }
+        - name: JDBC_PASSWORD
+          title: Database password
+          description: Database password. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: email-notification-provider-credentials, key: dbPassword } }
+        - name: SMTP_HOST
+          title: SMTP server
+          description: Host name of the SMTP server. The connector connects to it at startup and does not start without it.
+          type: string
+          required: true
+          secret: false
+          advanced: false
+          bind: { env: SMTP_HOST }
+        - name: SMTP_PORT
+          title: SMTP port
+          description: Port of the SMTP server.
+          type: integer
+          default: 587
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: SMTP_PORT }
+        - name: SMTP_AUTH
+          title: SMTP authentication
+          description: Whether the SMTP server requires a login. For a server without authentication, set false and leave the SMTP user and password empty, because the connector logs in whenever they are set.
+          type: boolean
+          default: true
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: SMTP_AUTH }
+        - name: SMTP_USERNAME
+          title: SMTP user
+          description: User of the SMTP server. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its smtp values. Leave it empty for a server without authentication.
+          type: string
+          required: false
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: email-notification-provider-credentials, key: smtpUsername } }
+        - name: SMTP_PASSWORD
+          title: SMTP password
+          description: Password of the SMTP user. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its smtp values. Leave it empty for a server without authentication.
+          type: string
+          required: false
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: email-notification-provider-credentials, key: smtpPassword } }
+        - name: SMTP_TLS
+          title: SMTP STARTTLS
+          description: Whether the connector encrypts the connection with STARTTLS when the SMTP server offers it. A server that does not offer STARTTLS is used without encryption.
+          type: boolean
+          default: true
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: SMTP_TLS }
+        - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED
+          title: Require STARTTLS
+          description: Whether the connector refuses an SMTP server that does not offer STARTTLS. Leave it false for a server with TLS from the start or without encryption.
+          type: boolean
+          default: false
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED }
+        - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE
+          title: SMTP TLS
+          description: Whether the connection to the SMTP server uses TLS from the start, usually on port 465.
+          type: boolean
+          default: false
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE }
+        - name: LOGGING_LEVEL_COM_OTILM
+          title: Log level
+          description: Verbosity of the connector's own log lines.
+          type: enum
+          default: INFO
+          allowedValues: [TRACE, DEBUG, INFO, WARN, ERROR]
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: LOGGING_LEVEL_COM_OTILM }
+        - name: NOTIFICATION_LOG_REQUEST_PAYLOAD
+          title: Log notification content
+          description: Whether DEBUG log lines contain the whole notification, which can hold sensitive data such as one-time credentials. Only for troubleshooting.
+          type: boolean
+          default: false
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: NOTIFICATION_LOG_REQUEST_PAYLOAD }
+        - name: DB_SCHEMA
+          title: Database schema
+          description: Database schema the connector creates, migrates and uses.
+          type: string
+          default: emailnp
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: DB_SCHEMA }
+        - name: PORT
+          title: Listen port
+          description: Port the connector listens on. Keep it equal to the Service port.
+          type: integer
+          default: 8080
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: PORT }
+        - name: JAVA_OPTS
+          title: Java options
+          description: Options passed to the Java virtual machine, for example -Xmx512m.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: JAVA_OPTS }

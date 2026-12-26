@@ -1,0 +1,453 @@
+{
+  "info": {
+    "name": "Email Notification Provider",
+    "description": "Try the API of the Email Notification Provider without the platform. The README next to this file shows how to start a local connector with a test mail server.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Connector",
+      "item": [
+        {
+          "name": "Interfaces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"serves the kind EMAIL\", () => {",
+                  "    const group = pm.response.json().find(g => g.functionGroupCode === \"notificationProvider\");",
+                  "    pm.expect(group.kinds).to.include(\"EMAIL\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the connector, its database and the SMTP server are ok\", () => {",
+                  "    const health = pm.response.json();",
+                  "    pm.expect(health.status).to.eql(\"ok\");",
+                  "    pm.expect(health.parts.database.status).to.eql(\"ok\");",
+                  "    pm.expect(health.parts.smtp.status).to.eql(\"ok\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/health",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Instance attributes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"lists the sender, the subject and the content\", () => {",
+                  "    const names = pm.response.json().map(a => a.name);",
+                  "    pm.expect(names).to.include.members([\"data_senderEmailAddress\", \"data_emailSubject\", \"data_emailContentTemplate\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/EMAIL/attributes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "EMAIL",
+                "attributes"
+              ]
+            },
+            "description": "The attributes that a notification instance needs."
+          }
+        },
+        {
+          "name": "Mapping attributes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"lists the recipient address\", () => pm.expect(pm.response.json().map(a => a.name)).to.include(\"data_recipientEmailAddress\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/EMAIL/attributes/mapping",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "EMAIL",
+                "attributes",
+                "mapping"
+              ]
+            },
+            "description": "The attributes that can be mapped to custom attributes of the platform."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Send an e-mail",
+      "item": [
+        {
+          "name": "Create a notification instance",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"instanceName\", \"postman-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.environment.set(\"instanceUuid\", pm.response.json().uuid);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/notifications",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "notifications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{instanceName}}\",\n  \"kind\": \"EMAIL\",\n  \"attributes\": [\n    {\n      \"uuid\": \"3a1aed46-7e45-4e13-b4c0-5d33e5dc73f8\",\n      \"name\": \"data_senderEmailAddress\",\n      \"contentType\": \"string\",\n      \"version\": \"v2\",\n      \"content\": [\n        {\n          \"data\": \"{{senderAddress}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"cc56a091-3e99-446b-b366-1820afa75c97\",\n      \"name\": \"data_emailSubject\",\n      \"contentType\": \"string\",\n      \"version\": \"v2\",\n      \"content\": [\n        {\n          \"data\": \"Certificate ${(notificationData.newStatus)!\\\"changed\\\"}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"b31b3d66-a427-41ca-8f3f-7832e381e4c1\",\n      \"name\": \"data_emailContentTemplate\",\n      \"contentType\": \"codeblock\",\n      \"version\": \"v2\",\n      \"content\": [\n        {\n          \"data\": {\n            \"language\": \"html\",\n            \"code\": \"PGgzPkNlcnRpZmljYXRlIHN0YXR1cyBjaGFuZ2VkPC9oMz4KPHA+U3ViamVjdDogJHsobm90aWZpY2F0aW9uRGF0YS5zdWJqZWN0RG4pISJ1bmtub3duIn08L3A+CjxwPlN0YXR1czogJHsobm90aWZpY2F0aW9uRGF0YS5uZXdTdGF0dXMpISJ1bmtub3duIn08L3A+CjxwPkRlcGFydG1lbnQ6ICR7KG9iamVjdERhdGEuY3VzdG9tQXR0cmlidXRlcy5kZXBhcnRtZW50LnZhbHVlc1swXSkhIm5vdCBzZXQifTwvcD4K\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The content template is sent in Base64."
+          }
+        },
+        {
+          "name": "Get the notification instance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is the created instance\", () => pm.expect(pm.response.json().name).to.eql(pm.environment.get(\"instanceName\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/notifications/{{instanceUuid}}",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "notifications",
+                "{{instanceUuid}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Send a notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/notifications/{{instanceUuid}}/notify",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "notifications",
+                "{{instanceUuid}}",
+                "notify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"certificate_status_changed\",\n  \"resource\": \"certificates\",\n  \"recipients\": [\n    {\n      \"name\": \"Alice\",\n      \"email\": \"{{recipientAddress}}\"\n    }\n  ],\n  \"notificationData\": {\n    \"oldStatus\": \"valid\",\n    \"newStatus\": \"expiring\",\n    \"subjectDn\": \"CN=example.com, O=Research & Development\",\n    \"serialNumber\": \"4a25c46b\",\n    \"issuerDn\": \"CN=Example CA\"\n  },\n  \"objectData\": {\n    \"subject\": {\n      \"resource\": \"certificates\",\n      \"uuid\": \"7de49ef9-8244-4e8f-95b8-82205ae0ad48\",\n      \"name\": \"example.com\"\n    },\n    \"customAttributes\": {\n      \"department\": {\n        \"label\": \"Department\",\n        \"contentType\": \"string\",\n        \"values\": [\n          \"Security\"\n        ]\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Read the e-mail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const mail = pm.response.json();",
+                  "pm.test(\"the values are filled in\", () => {",
+                  "    pm.expect(mail.Subject).to.eql(\"Certificate expiring\");",
+                  "    pm.expect(mail.HTML).to.include(\"Status: expiring\").and.to.include(\"Department: Security\");",
+                  "});",
+                  "pm.test(\"the values are HTML-escaped\", () => pm.expect(mail.HTML).to.include(\"Research &amp; Development\"));",
+                  "pm.test(\"the addresses are correct\", () => {",
+                  "    pm.expect(mail.From.Address).to.eql(pm.environment.get(\"senderAddress\"));",
+                  "    pm.expect(mail.To.map(to => to.Address)).to.eql([pm.environment.get(\"recipientAddress\")]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            },
+            "description": "Reads the last e-mail from the test mail server Mailpit, not from the connector."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Errors",
+      "item": [
+        {
+          "name": "Notification without a valid recipient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/notifications/{{instanceUuid}}/notify",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "notifications",
+                "{{instanceUuid}}",
+                "notify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"certificate_status_changed\",\n  \"resource\": \"certificates\",\n  \"recipients\": [\n    {\n      \"name\": \"Nobody\"\n    }\n  ],\n  \"notificationData\": {\n    \"oldStatus\": \"valid\",\n    \"newStatus\": \"expiring\",\n    \"subjectDn\": \"CN=example.com, O=Research & Development\",\n    \"serialNumber\": \"4a25c46b\",\n    \"issuerDn\": \"CN=Example CA\"\n  },\n  \"objectData\": {\n    \"subject\": {\n      \"resource\": \"certificates\",\n      \"uuid\": \"7de49ef9-8244-4e8f-95b8-82205ae0ad48\",\n      \"name\": \"example.com\"\n    },\n    \"customAttributes\": {\n      \"department\": {\n        \"label\": \"Department\",\n        \"contentType\": \"string\",\n        \"values\": [\n          \"Security\"\n        ]\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Content template with ?html",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/notifications",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "notifications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{instanceName}}-html\",\n  \"kind\": \"EMAIL\",\n  \"attributes\": [\n    {\n      \"uuid\": \"3a1aed46-7e45-4e13-b4c0-5d33e5dc73f8\",\n      \"name\": \"data_senderEmailAddress\",\n      \"contentType\": \"string\",\n      \"version\": \"v2\",\n      \"content\": [\n        {\n          \"data\": \"{{senderAddress}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"cc56a091-3e99-446b-b366-1820afa75c97\",\n      \"name\": \"data_emailSubject\",\n      \"contentType\": \"string\",\n      \"version\": \"v2\",\n      \"content\": [\n        {\n          \"data\": \"Certificate ${(notificationData.newStatus)!\\\"changed\\\"}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"b31b3d66-a427-41ca-8f3f-7832e381e4c1\",\n      \"name\": \"data_emailContentTemplate\",\n      \"contentType\": \"codeblock\",\n      \"version\": \"v2\",\n      \"content\": [\n        {\n          \"data\": {\n            \"language\": \"html\",\n            \"code\": \"PHA+JHtub3RpZmljYXRpb25EYXRhLnN1YmplY3REbj9odG1sfTwvcD4=\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The connector escapes the values itself and refuses this template."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Clean up",
+      "item": [
+        {
+          "name": "Delete the notification instance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"is deleted\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));",
+                  "[\"instanceUuid\", \"instanceName\"].forEach(name => pm.environment.unset(name));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/notificationProvider/notifications/{{instanceUuid}}",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "notificationProvider",
+                "notifications",
+                "{{instanceUuid}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
