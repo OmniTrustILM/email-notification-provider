@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.otilm</groupId>
         <artifactId>dependencies</artifactId>
-        <version>2.20.0</version>
+        <version>2.21.0</version>
     </parent>
 
     <artifactId>email-notification-provider</artifactId>
@@ -16,9 +16,6 @@
 
     <properties>
         <java.version>21</java.version>
-        <!-- CVE-2026-84939 in freemarker, which renders the email templates. The parent leaves
-             freemarker to Spring Boot 4.1.1, which resolves 2.3.34 -->
-        <freemarker.version>2.3.35</freemarker.version>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.organization>ilm</sonar.organization>
         <sonar.projectKey>ilm_email-notification-provider</sonar.projectKey>
@@ -30,7 +27,7 @@
         <dependency>
             <groupId>com.otilm</groupId>
             <artifactId>interfaces</artifactId>
-            <version>2.20.0</version>
+            <version>2.21.0</version>
         </dependency>
 
         <dependency>
