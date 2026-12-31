@@ -1,0 +1,1 @@
+{{ include "chart-lib.connector" (list . "email-notification-provider.settings") }}
