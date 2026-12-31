@@ -5,7 +5,7 @@
 This repository contains [Helm](https://helm.sh/) charts as part of the ILM platform.
 
 ## Prerequisites
-- Kubernetes 1.19+
+- Kubernetes 1.19+, or 1.21+ with `podDisruptionBudget.enabled`
 - Helm 3.8.0+
 - PostgreSQL 14+
 
@@ -56,6 +56,13 @@ For upgrading the installation, update your configuration. If your `values.yaml`
 ```bash
 helm upgrade --namespace ilm --version <version> -f values.yaml ilm-email-notification-provider oci://hub.omnitrustregistry.com/ilm-helm/email-notification-provider
 ```
+
+> **Note**
+> Check two settings before the first upgrade from version 1.3 or older with Helm 3, or with Helm 4 and `--server-side=false`:
+> - a pull secret that is in `global.image.pullSecrets` and in `image.pullSecrets`
+> - a variable in `additionalEnv.variables` or `global.additionalEnv.variables` that the chart also sets, such as `JAVA_OPTS`, or that is in both lists
+>
+> The older chart rendered them twice, and this upgrade removes both copies from the Deployment, although Helm reports success. To keep them, use Helm 4 with `--server-side=true` for this upgrade, or run the same upgrade twice. See [Upgrade from 2.1.0 or older](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older).
 
 ### Uninstall
 
@@ -110,6 +117,7 @@ The following values may be configured:
 | nameOverride                                 | `email-notification-provider`      | Override for the chart name. Used as the `app.kubernetes.io/name` selector label value and as input to the fullname helper. Pinned to keep selectors stable across chart renames; changing this requires manual cleanup of existing Deployments. |
 | fullnameOverride                             | `""`                               | Override for the fully qualified app name.                                                                                                                                                                                                       |
 | replicaCount                                 | `1`                                | Number of replicas for the application                                                                                                                                                                                                           |
+| strategy                                     | `{}`                               | Update strategy of the Deployment; empty keeps the rolling update of Kubernetes. To change an installed release to `type: Recreate` with Helm 4, run the upgrade with `--server-side=false`                                                      |
 | image.registry                               | `hub.omnitrustregistry.com`        | Docker registry name for the image                                                                                                                                                                                                               |
 | image.repository                             | `ilm`                              | Docker image repository name                                                                                                                                                                                                                     |
 | image.name                                   | `email-notification-provider`      | Docker image name                                                                                                                                                                                                                                |
@@ -122,6 +130,8 @@ The following values may be configured:
 | image.securityContext.runAsNonRoot           | `true`                             | Run the container as non-root user                                                                                                                                                                                                               |
 | image.securityContext.readOnlyRootFilesystem | `true`                             | Run the container with read-only root filesystem                                                                                                                                                                                                 |
 | image.resources                              | `{}`                               | The resources for the container                                                                                                                                                                                                                  |
+| commonLabels                                 | `{}`                               | Labels for every object of the chart and for the pod                                                                                                                                                                                             |
+| commonAnnotations                            | `{}`                               | Annotations for every object of the chart and for the pod                                                                                                                                                                                        |
 | podLabels                                    | `{}`                               | Labels to be added to the pod                                                                                                                                                                                                                    |
 | podAnnotations                               | `{}`                               | Annotations to be added to the pod                                                                                                                                                                                                               |
 | podSecurityContext                           | `{}`                               | Pod security context                                                                                                                                                                                                                             |
@@ -148,6 +158,37 @@ The following values may be configured:
 | serviceAccount.create                        | `true`                             | Specifies whether a service account should be created                                                                                                                                                                                            |
 | serviceAccount.annotations                   | `{}`                               | Annotations to add to the service account                                                                                                                                                                                                        |
 | serviceAccount.name                          | `"email-notification-provider-sa"` | The name of the service account to use. If not set and create is true, a name is generated using the fullname template                                                                                                                           |
+
+#### Network, availability and metrics parameters
+
+This version of the connector serves no metrics, so leave the `metrics` values as they are.
+
+| Parameter                          | Default value   | Description                                                                                                |
+|------------------------------------|-----------------|------------------------------------------------------------------------------------------------------------|
+| networkPolicy.enabled              | `false`         | Create a NetworkPolicy for the connector                                                                   |
+| networkPolicy.ingress              | `[]`            | Sources that are always admitted; empty admits all pods in the namespace of the release                    |
+| networkPolicy.ingressFrom          | `[]`            | Further sources, as NetworkPolicy peers                                                                    |
+| networkPolicy.egress               | `null`          | List of egress rules; `null` leaves outbound traffic unrestricted, and an empty list blocks all of it      |
+| podDisruptionBudget.enabled        | `false`         | Create a PodDisruptionBudget                                                                               |
+| podDisruptionBudget.minAvailable   | `""`            | Pods that must stay available; without this value and `maxUnavailable` it is 1                             |
+| podDisruptionBudget.maxUnavailable | `""`            | Pods that may be unavailable; ignored when `minAvailable` is set                                           |
+| metrics.enabled                    | `false`         | Allow the ServiceMonitor                                                                                   |
+| metrics.path                       | `"/v1/metrics"` | Path of the metrics                                                                                        |
+| metrics.serviceMonitor.enabled     | `false`         | Create a ServiceMonitor; needs the Prometheus Operator and `metrics.enabled`                               |
+| metrics.serviceMonitor.interval    | `""`            | Scrape interval; empty keeps the one of Prometheus                                                         |
+| metrics.serviceMonitor.labels      | `{}`            | Labels of the ServiceMonitor                                                                               |
+
+#### Registration parameters
+
+A Job registers the connector in the platform after each installation and upgrade. It runs only if `registration` is set and the number of replicas is not 0. A failed registration does not fail the release; the log of the Job shows the reason. [Register the connector](../../../docs/site/deployment/helm.md#5-register-the-connector) has an example.
+
+| Parameter                       | Default value | Description                                                                     |
+|---------------------------------|---------------|---------------------------------------------------------------------------------|
+| registration.platformUrl        | none          | Address of ILM Core with `/api` at the end, required                            |
+| registration.name               | none          | Name of the connector in the platform; required for a version without a name    |
+| registration.versions           | none          | Versions of the connector interface to register. Required, because this connector has only `v1` and the default is `v2` |
+| registration.versions[].version | none          | `v1`                                                                            |
+| registration.versions[].name    | none          | Name for this version; two versions need two names                              |
 
 #### Customization parameters
 
